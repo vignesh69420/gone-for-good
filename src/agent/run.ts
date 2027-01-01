@@ -7,7 +7,7 @@ import { photograph, sweep, type Sweep } from "../check/sweep.ts";
 import { changes, filedUnderKnownName, firmTies, planFor, planKey, shared, type PlanItem } from "../policy.ts";
 import { allRecords, applyOnce } from "../shop/store.ts";
 import { SYSTEM_INFO, SYSTEMS, type ShopRecord, type SystemId } from "../shop/systems.ts";
-import { findIn, review, type Finding, type Reader } from "./find.ts";
+import { findIn, review, type Finding, type Reader, type Report } from "./find.ts";
 import { fromRecord, fromRequest, holds, identifierKey, isStrong, merge, type Identifier, type Request } from "./identifiers.ts";
 import { runSteps } from "./journal.ts";
 import { futureAgi, maskFor, type Mask, type Tracing } from "./trace.ts";
@@ -211,7 +211,7 @@ async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal
     shopId: run.shop_id,
     model: await options.model(),
     signal,
-    onSearch: (system, query) => void say(db, run.id, "search", `Searched ${SYSTEM_INFO[system].name}`, { system, data: { query } }).catch(() => {}),
+    onSearch: (system, texts) => void say(db, run.id, "search", `Searched ${SYSTEM_INFO[system].name}`, { system, data: { query: texts } }).catch(() => {}),
   };
   const name = (what: string) => `a${state.attempt}-${state.again}-${what}-r${state.round}`;
 
@@ -228,11 +228,11 @@ async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal
           },
         },
       ]);
-      const report = results[0] as unknown as { findings: Finding[]; identifiers: Identifier[] };
+      const report = results[0] as unknown as Report;
       const own = report.findings.filter((f) => f.verdict === "about" || f.verdict === "mentions").length;
       await say(db, run.id, "read", replayed ? `${SYSTEM_INFO[system].name} was already read before the stop` : `Read ${SYSTEM_INFO[system].name}`, {
         system,
-        data: { found: own, replayed: replayed > 0, verdicts: Object.fromEntries(report.findings.map((f) => [f.id, f.verdict])) },
+        data: { found: own, replayed: replayed > 0, cost: report.cost, verdicts: Object.fromEntries(report.findings.map((f) => [f.id, f.verdict])) },
       });
       return report;
     }),
@@ -264,7 +264,8 @@ async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal
           })) as unknown as JsonValue,
       },
     ]);
-    const second = results[0] as unknown as { findings: Finding[]; identifiers: Identifier[] };
+    const second = results[0] as unknown as Report;
+    await say(db, run.id, "reviewed", `The second reader settled ${second.findings.filter((f) => f.verdict !== "unsure").length} of ${doubtful.length}`, { data: { cost: second.cost } });
     const wanted = new Set(doubtful.map(planKey));
     // The second reader may come across further records of theirs while checking. Those count too.
     settled = [...sure, ...second.findings.filter((f) => wanted.has(planKey(f)) || (!judged.has(planKey(f)) && !sure.some((s) => planKey(s) === planKey(f))))];

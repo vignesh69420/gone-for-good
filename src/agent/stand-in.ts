@@ -31,7 +31,7 @@ export function standInModel(options: { delayMs?: number } = {}): ModelProvider 
       const first = (known.find((i) => i.kind === "name")?.value ?? "").split(/\s+/)[0] ?? "";
       const secondReader = input.includes("\nIn doubt:\n");
 
-      if (!secondReader && turns.length === 0) return call("search", { text: first.slice(0, 3) });
+      if (!secondReader && turns.length === 0) return call("search", { texts: [first.slice(0, 3)] });
       const shown = recordsIn(secondReader ? (input.split("\nIn doubt:\n")[1] as string) : input);
       if (!secondReader && turns.length === 1) {
         const ids = [...(toolTexts[0] ?? "").matchAll(/"id":\s*"([^"]+)"/g)].map((m) => m[1] as string).filter((id) => !shown.some((r) => r.id === id));

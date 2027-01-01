@@ -13,11 +13,11 @@ export function Log({ run }: { run: View }) {
         {lines.length === 0 && <li className="text-muted-foreground">Starting a worker…</li>}
         {lines.map((e) => {
           const ids = e.data.identifiers as { kind: string; value: string }[] | undefined;
-          const query = e.data.query as string | undefined;
+          const texts = e.data.query === undefined ? undefined : [e.data.query as string | string[]].flat();
           return (
             <li key={e.id} className={cn("text-pretty", TONE[e.kind])}>
               {e.text}
-              {query && <> for <span className="font-mono text-xs">“{query}”</span></>}
+              {texts && <> for <span className="font-mono text-xs">{texts.map((t) => `“${t}”`).join(", ")}</span></>}
               {e.kind === "read" && typeof e.data.found === "number" && <span className="text-muted-foreground tabular-nums">, {e.data.found} about them</span>}
               {ids && <span className="mt-1 flex flex-wrap gap-1.5">{ids.map((i) => <span key={`${i.kind}${i.value}`} title={i.kind} className="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-xs text-foreground">{i.value}</span>)}</span>}
               {e.data.again === true && <span className="text-muted-foreground">, already done before the stop, so not done twice</span>}
