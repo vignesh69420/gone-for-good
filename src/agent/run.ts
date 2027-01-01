@@ -10,6 +10,7 @@ import { SYSTEM_INFO, SYSTEMS, type ShopRecord, type SystemId } from "../shop/sy
 import { findIn, review, type Finding, type Reader, type Report } from "./find.ts";
 import { fromRecord, fromRequest, holds, identifierKey, isStrong, merge, type Identifier, type Request } from "./identifiers.ts";
 import { runSteps } from "./journal.ts";
+import { sendStory } from "./story.ts";
 import { futureAgi, maskFor, type Mask, type Tracing } from "./trace.ts";
 
 export type Status = "finding" | "waiting" | "erasing" | "done" | "failed";
@@ -78,7 +79,7 @@ async function watch(db: Db, runId: string, options: WorkerOptions): Promise<Wat
   const run = await getRun(db, runId);
   if (!run || run.status !== "finding") return undefined;
   const mask = await maskFor(db, run.shop_id, run.state.known);
-  const tracing = futureAgi(mask, env, options.traceTo?.send);
+  const tracing = futureAgi(mask, runId, env, options.traceTo?.send);
   return tracing && { mask, tracing };
 }
 
@@ -151,6 +152,8 @@ export async function work(db: Db, runId: string, options: WorkerOptions): Promi
   } finally {
     const sent = await watched?.tracing.finish();
     if (sent && sent.batches > 0) await say(db, runId, "traced", sent.accepted === sent.batches ? "Future AGI has the trace of this part, with names and contacts masked" : "Future AGI did not take all of the trace", { data: { ...sent } });
+    const told = await sendStory(db, runId, options.traceTo?.env, options.traceTo?.send).catch(() => undefined);
+    if (told !== undefined) await say(db, runId, "traced", told >= 200 && told < 300 ? "Future AGI has the whole run as one trace" : "Future AGI did not take the end of the trace", { data: { status: told } });
     clearInterval(beat);
     await db.q("update runs set lease_owner = null, lease_until = null where id = $1 and lease_owner = $2", [runId, owner]);
   }

@@ -28,5 +28,14 @@ describe("a whole request, with the scripted stand-in", () => {
     expect(all).not.toMatch(/trace_[0-9a-f-]*‹/);
     for (const word of ["Kavya", "Raman", "kavya.raman", "48213", "Neem Street", "Meera"]) expect(all.includes(word), word).toBe(false);
     for (const other of background(3).people) for (const word of [other.name, other.email!, other.phone!, other.address!]) expect(all.includes(word), word).toBe(false);
+
+    // One run is one trace: every reader, and what code and people did around them, under one root.
+    type Span = { traceId: string; spanId: string; parentSpanId?: string; name: string };
+    const spans = sent.flatMap((body) => (JSON.parse(body) as { resourceSpans: { scopeSpans: { spans: Span[] }[] }[] }).resourceSpans.flatMap((r) => r.scopeSpans.flatMap((s) => s.spans)));
+    expect(new Set(spans.map((s) => s.traceId)).size).toBe(1);
+    expect(spans.filter((s) => !s.parentSpanId).map((s) => s.name)).toEqual(["Forget one customer"]);
+    const ids = new Set(spans.map((s) => s.spanId));
+    expect(spans.filter((s) => s.parentSpanId && !ids.has(s.parentSpanId))).toEqual([]);
+    for (const name of ["invoke_agent finder-orders", "invoke_agent second-reader", "A person approves the plan", "Delete, one journaled step at a time", "Final check, code only"]) expect(spans.some((s) => s.name === name), name).toBe(true);
   });
 });

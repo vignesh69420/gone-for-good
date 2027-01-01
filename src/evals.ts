@@ -7,13 +7,16 @@ import { PEOPLE } from "./answer-key/people.ts";
 import type { Score } from "./answer-key/score.ts";
 import { UNSEEN } from "./answer-key/unseen.ts";
 import type { Db } from "./db.ts";
+import { sendMarks } from "./agent/story.ts";
 import { spendOne } from "./demo.ts";
 import { runPerson, runPersonWithScript, type Outcome } from "./harness.ts";
 import { planKey } from "./policy.ts";
 
 const ALL = [...PEOPLE.map((person, n) => ({ person, seed: n + 1, unseen: false })), ...UNSEEN.map((person, n) => ({ person, seed: n + 101, unseen: true }))];
 
-export type Graded = { score: Score; seconds: number; status: string; error: string | null; plan: { key: string; action: string; why: string; words: string[] }[] };
+export type Graded = { score: Score; seconds: number; status: string; error: string | null; plan: { key: string; action: string; why: string; words: string[] }[];
+  /** Future AGI's answer to the marks it was sent. */
+  traced?: number };
 const grade = (o: Outcome): Graded => ({ score: o.score, seconds: o.seconds, status: o.status, error: o.error, plan: o.plan.map((i) => ({ key: planKey(i), action: i.action, why: i.why, words: i.words })) });
 
 /** Takes the next unscored person. False when the batch is done or the day's runs are used up. */
@@ -33,8 +36,10 @@ export async function scoreNext(db: Db): Promise<boolean> {
       return false;
     }
     const agent = await runPerson(db, person, seed, gatewayModel);
+    const { right, hidden, harmed, questions } = agent.score;
+    const traced = agent.run && (await sendMarks(agent.run.id, person.trap, { right, hidden, harmed: harmed.length, questions }));
     const script = await runPersonWithScript(db, person, seed);
-    await db.q("update evals set state = 'done', agent = $3, script = $4 where batch = $1 and person = $2", [batch.id, person.id, JSON.stringify(grade(agent)), JSON.stringify(grade(script))]);
+    await db.q("update evals set state = 'done', agent = $3, script = $4 where batch = $1 and person = $2", [batch.id, person.id, JSON.stringify({ ...grade(agent), ...(traced === undefined ? {} : { traced }) }), JSON.stringify(grade(script))]);
     return true;
   }
   return false;

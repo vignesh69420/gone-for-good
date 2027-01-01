@@ -5,6 +5,7 @@ import type { Db } from "../db.ts";
 import { allRecords } from "../shop/store.ts";
 import { fold, numberRuns, phoneCore } from "../shop/text.ts";
 import { filedUnder, fromRecord, type Identifier } from "./identifiers.ts";
+import { joinRun } from "./story.ts";
 
 // Omega would also send its own copy, with no content. One trace is enough, and this file sends it.
 process.env.OMEGA_FI_TRACING ??= "off";
@@ -95,7 +96,7 @@ export type Sent = { batches: number; accepted: number; status: number };
 export type Tracing = { sink: TraceSink; finish: () => Promise<Sent> };
 
 /** Undefined when the two Future AGI keys are not set. */
-export function futureAgi(mask: Mask, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): Tracing | undefined {
+export function futureAgi(mask: Mask, runId: string, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): Tracing | undefined {
   const config = resolveFutureAgiTracingConfig({ ...env, OMEGA_FI_TRACING: "on" });
   if (!config) return undefined;
   const sent: Sent = { batches: 0, accepted: 0, status: 0 };
@@ -108,7 +109,7 @@ export function futureAgi(mask: Mask, env: Record<string, string | undefined> = 
     flushIntervalMs: 1_000,
     fetch: async (url, init) => {
       sent.batches += 1;
-      const response = await send(url, { ...init, ...(typeof init?.body === "string" ? { body: maskBody(init.body, mask) } : {}) });
+      const response = await send(url, { ...init, ...(typeof init?.body === "string" ? { body: joinRun(maskBody(init.body, mask), runId) } : {}) });
       sent.status = response.status;
       if (response.ok) sent.accepted += 1;
       return response;
