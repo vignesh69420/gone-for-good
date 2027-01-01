@@ -1,5 +1,5 @@
 // Scores the live agent, with the real model, on the people listed in evals/batch.json.
-// The schedule calls this every minute and takes the rounds in that file in order. Each person counts
+// The schedule calls this and takes the rounds in that file in order. Each person counts
 // as one of the day's runs, and the last ten of a day are left for visitors.
 import batch from "../evals/batch.json" with { type: "json" };
 import { gatewayModel } from "./agent/model.ts";

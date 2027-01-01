@@ -7,8 +7,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * Called every minute by the schedule in vercel.json. It finishes runs whose worker died and whose
- * page was closed, and scores the next people of a new round when nothing else needs doing.
+ * Called by the schedules in vercel.json: every minute from midnight to 2 AM UTC, when the day's runs
+ * start again and scoring has its turn, and every half hour otherwise, so the database can sleep.
+ * It finishes runs whose worker died and whose page was closed (an open page does that by itself),
+ * and scores the next people of a new round when nothing else needs doing.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
