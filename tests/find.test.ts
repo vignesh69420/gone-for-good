@@ -6,7 +6,7 @@ import { openPglite } from "../src/db.ts";
 
 test("a reader that keeps searching runs out of searches and has to report", async () => {
   const db = await openPglite();
-  await db.q("insert into shops (id, seed) values ('s', 1)");
+  await db.q("insert into shops (id, seed, expires_at) values ('s', 1, now() + interval '1 hour')");
   await addRecords(db, "s", [{ system: "mail", id: "M-1", kind: "email", title: "Hello", body: "From: someone else" }]);
   const searched: string[] = [];
   const answers: string[] = [];

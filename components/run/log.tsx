@@ -25,7 +25,7 @@ export function Log({ run }: { run: View }) {
           );
         })}
       </ol>
-      <p className="border-t px-5 py-3 text-xs text-muted-foreground">{run.standIn ? "The reader is a scripted stand-in, because no model is set up here." : `Readers work side by side in ${Object.keys(SYSTEM_INFO).length} systems. None of them has a delete button.`}</p>
+      <p className="border-t px-5 py-3 text-xs text-muted-foreground">{run.status === "erasing" ? "Slowed to one record every second and a half, so you have time to pull the plug." : run.standIn ? "The reader is a scripted stand-in, because no model is set up here." : `Readers work side by side in ${Object.keys(SYSTEM_INFO).length} systems. None of them has a delete button.`}</p>
     </section>
   );
 }

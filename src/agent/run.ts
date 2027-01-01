@@ -353,7 +353,7 @@ async function eraseAndCheck(db: Db, run: RunRow, owner: string, options: Worker
       id: planKey(item),
       input: { action: item.action, words: item.words.length },
       run: async () => {
-        await new Promise((r) => setTimeout(r, options.paceMs ?? 500));
+        await new Promise((r) => setTimeout(r, options.paceMs ?? 1500));
         const result = await applyOnce(db, {
           // The same for every attempt, so no retry can ever do it twice.
           key: `${run.id}:${item.look}:${planKey(item)}`,

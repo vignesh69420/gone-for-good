@@ -20,7 +20,7 @@ export function RecordDialog({ shown, onClose }: { shown: Shown | null; onClose:
   return (
     <Dialog open={shown !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogBackdrop className="fixed inset-0 bg-black/50" />
-      <DialogContent className="m-auto max-h-[80dvh] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-xl border bg-card p-6 text-foreground shadow-xl">
+      <DialogContent className="fixed top-1/2 left-1/2 m-0 -translate-x-1/2 -translate-y-1/2 max-h-[80dvh] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-xl border bg-card p-6 text-foreground shadow-xl">
         <div className="flex items-start justify-between gap-4">
           <div>
             <DialogTitle className="text-lg font-semibold">{shown?.title}</DialogTitle>

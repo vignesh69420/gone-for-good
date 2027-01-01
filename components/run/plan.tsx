@@ -31,7 +31,7 @@ export function Plan({ run, onApprove, onOpen }: { run: View; onApprove: (answer
         <h2 id="plan-title" className="text-lg font-semibold">The plan. Nothing has been deleted yet.</h2>
         <p className="mt-1 text-sm text-muted-foreground">{run.plan.length === 0 ? "The shop holds nothing about this person." : "Each line says why, in words copied from the record."}</p>
       </div>
-      <div className="max-h-[28rem] overflow-y-auto overscroll-contain">
+      <div className="max-h-[min(28rem,42dvh)] overflow-y-auto overscroll-contain">
         {GROUPS.map(({ action, title, note }) => {
           const items = run.plan.filter((i) => i.action === action);
           if (items.length === 0) return null;
@@ -73,7 +73,7 @@ export function Plan({ run, onApprove, onOpen }: { run: View; onApprove: (answer
         <AlertDialog>
           <AlertDialogTrigger className={buttonVariants()}>Approve the Plan</AlertDialogTrigger>
           <AlertDialogBackdrop className="fixed inset-0 bg-black/50" />
-          <AlertDialogContent className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-xl border bg-card p-6 text-foreground shadow-xl">
+          <AlertDialogContent className="fixed top-1/2 left-1/2 m-0 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-6 text-foreground shadow-xl">
             <AlertDialogTitle className="text-lg font-semibold">Delete {erase} and edit {edit} records?</AlertDialogTitle>
             <AlertDialogDescription className="mt-2 text-sm text-muted-foreground">This can’t be undone. Every other record is photographed first, so the final check can prove that none of them changed.</AlertDialogDescription>
             <div className="mt-6 flex justify-end gap-2">
