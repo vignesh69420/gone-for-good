@@ -211,7 +211,10 @@ async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal
     shopId: run.shop_id,
     model: await options.model(),
     signal,
-    onSearch: (system, texts) => void say(db, run.id, "search", `Searched ${SYSTEM_INFO[system].name}`, { system, data: { query: texts } }).catch(() => {}),
+    onSearch: (where, texts) => {
+      const system = where.length === 1 ? where[0] : undefined;
+      void say(db, run.id, "search", `Searched ${system ? SYSTEM_INFO[system].name : "every system"}`, { ...(system ? { system } : {}), data: { query: texts } }).catch(() => {});
+    },
   };
   const name = (what: string) => `a${state.attempt}-${state.again}-${what}-r${state.round}`;
 
