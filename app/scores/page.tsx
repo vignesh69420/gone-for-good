@@ -53,7 +53,7 @@ export default async function Page() {
   return (
     <div className="py-10">
       <h1 className="text-3xl font-semibold tracking-tight">Scores</h1>
-      <p className="mt-3 max-w-prose text-pretty text-muted-foreground">Each made-up person is hidden in a fresh shop, and the agent runs with the real model. A record counts as right when it is deleted, edited, kept or asked about as its answer key says. The marking reads the shop before and after, never the agent’s own account.</p>
+      <p className="mt-3 max-w-prose text-pretty text-muted-foreground">Each made-up person is hidden in a fresh shop, and the agent runs with the real model. A record counts as right when it is deleted, edited, kept or asked about as its answer key says. The marking reads the shop before and after, never the agent’s own account. <a href="/api/scores" className="underline underline-offset-4 hover:text-foreground">Every record, as JSON</a></p>
       {latest ? (
         <>
           <p className="mt-3 text-sm text-muted-foreground">Latest round: {day.format(new Date(latest.at))} IST</p>

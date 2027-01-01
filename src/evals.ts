@@ -9,11 +9,12 @@ import { UNSEEN } from "./answer-key/unseen.ts";
 import type { Db } from "./db.ts";
 import { spendOne } from "./demo.ts";
 import { runPerson, runPersonWithScript, type Outcome } from "./harness.ts";
+import { planKey } from "./policy.ts";
 
 const ALL = [...PEOPLE.map((person, n) => ({ person, seed: n + 1, unseen: false })), ...UNSEEN.map((person, n) => ({ person, seed: n + 101, unseen: true }))];
 
-export type Graded = { score: Score; seconds: number; status: string; error: string | null; identifiers?: number };
-const grade = (o: Outcome): Graded => ({ score: o.score, seconds: o.seconds, status: o.status, error: o.error });
+export type Graded = { score: Score; seconds: number; status: string; error: string | null; plan: { key: string; action: string; why: string; words: string[] }[] };
+const grade = (o: Outcome): Graded => ({ score: o.score, seconds: o.seconds, status: o.status, error: o.error, plan: o.plan.map((i) => ({ key: planKey(i), action: i.action, why: i.why, words: i.words })) });
 
 /** Takes the next unscored person. False when the batch is done or the day's runs are used up. */
 export async function scoreNext(db: Db): Promise<boolean> {
