@@ -2,6 +2,7 @@
 // Plain code, so a model can't talk its way round it.
 import { filedUnder, holds, isStrong, type Identifier } from "./agent/identifiers.ts";
 import type { Finding } from "./agent/find.ts";
+import { hasWords } from "./shop/text.ts";
 import type { ShopRecord, SystemId } from "./shop/systems.ts";
 
 export type Action = "erase" | "redact" | "keep" | "ask" | "leave";
@@ -72,6 +73,24 @@ export function shared(known: Identifier[], records: Iterable<ShopRecord>, isThe
     }
   }
   return out;
+}
+
+/**
+ * Words a reader wants taken out of somebody else's record, less the contacts that are that somebody's too.
+ * A mother and daughter with one phone number: the daughter's request can't take the number off the mother's parcel.
+ */
+export function wordsToTake(words: string[], known: Identifier[], records: Iterable<ShopRecord>, verdictOf: (key: string) => Finding["verdict"] | undefined): string[] {
+  const names = known.filter((i) => i.kind === "name" || i.kind === "nickname");
+  const contacts = known.filter((i) => i.kind === "phone" || i.kind === "email" || i.kind === "address");
+  const others = [...records].filter((r) => {
+    const verdict = verdictOf(planKey(r));
+    if (verdict === "about" || verdict === "unsure") return false;
+    const name = filedUnder(r);
+    return r.kind === "customer" && name !== undefined && !names.some((i) => hasWords(name, i.value));
+  });
+  const theirsToo = contacts.filter((i) => others.some((r) => holds(r, i)));
+  const has = (word: string, i: Identifier) => holds({ system: "mail", id: "", title: "", body: word, kind: "mail" } as ShopRecord, i);
+  return words.filter((word) => !theirsToo.some((i) => has(word, i)) || names.some((i) => has(word, i)));
 }
 
 /** What ties a record to the customer and to nobody else. */

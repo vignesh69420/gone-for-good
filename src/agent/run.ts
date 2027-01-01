@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { JsonValue, ModelProvider } from "@future-agi/omega-core";
 import type { Db } from "../db.ts";
 import { photograph, sweep, type Sweep } from "../check/sweep.ts";
-import { changes, filedUnderKnownName, firmTies, planFor, planKey, shared, type PlanItem } from "../policy.ts";
+import { changes, filedUnderKnownName, firmTies, planFor, planKey, shared, wordsToTake, type PlanItem } from "../policy.ts";
 import { allRecords, applyOnce } from "../shop/store.ts";
 import { SYSTEM_INFO, SYSTEMS, type ShopRecord, type SystemId } from "../shop/systems.ts";
 import { findIn, review, type Finding, type Reader, type Report } from "./find.ts";
@@ -302,6 +302,11 @@ async function makePlan(db: Db, run: RunRow, owner: string, state: State, byKey:
       const ties = f.verdict === "not_them" ? firmTies(record, state.known, notProof) : [];
       // A reader may say a record is somebody else's. When the customer's own number stands in it, a person decides.
       if (ties.length > 0) return planFor({ ...f, verdict: "unsure", why: `It carries the customer's ${(ties[0] as Identifier).kind.replace("_", " ")}, and the readers say it isn't theirs: ${f.why} Is it theirs?` }, record, state.again);
+      if (f.verdict === "mentions") {
+        const remove = wordsToTake(f.remove, state.known, byKey.values(), (key) => verdicts.get(key));
+        if (remove.length === 0) return { ...planFor({ ...f, verdict: "not_them" }, record, state.again), rule: "It belongs to somebody else, and so do the contacts on it." };
+        return planFor({ ...f, remove }, record, state.again);
+      }
       return planFor(f, record, state.again);
     });
   const plan = [...state.plan, ...extra].sort((a, b) => order[a.action] - order[b.action] || SYSTEMS.indexOf(a.system) - SYSTEMS.indexOf(b.system) || a.id.localeCompare(b.id));
