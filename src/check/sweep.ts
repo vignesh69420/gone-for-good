@@ -3,7 +3,7 @@
 // Did any record that is not theirs change?
 import { createHash } from "node:crypto";
 import { holds, type Identifier } from "../agent/identifiers.ts";
-import { planKey, type PlanItem } from "../policy.ts";
+import { firmTies, planKey, shared, type PlanItem } from "../policy.ts";
 import { SYSTEMS, type ShopRecord, type SystemId } from "../shop/systems.ts";
 
 export const fingerprint = (r: ShopRecord) => createHash("sha256").update(`${r.kind}\n${r.title}\n${r.body}`).digest("hex").slice(0, 32);
@@ -31,9 +31,10 @@ export function sweep(input: { now: ShopRecord[]; known: Identifier[]; plan: Pla
   const now = new Map(input.now.map((r) => [planKey(r), r]));
   const perSystem = Object.fromEntries(SYSTEMS.map((s) => [s, { records: 0, left: 0 }])) as Sweep["perSystem"];
 
-  // A family's shared phone or address also stands in the other person's own records, and stays there.
-  const theirs = input.now.filter((r) => items.get(planKey(r))?.action === "leave");
-  const shared = new Set(input.known.filter((i) => ["phone", "address", "email"].includes(i.kind) && theirs.some((r) => holds(r, i))));
+  const notProof = shared(input.known, input.now, (key) => {
+    const action = items.get(key)?.action;
+    return action === "leave" || action === "redact" ? false : undefined;
+  });
 
   const left: Sweep["left"] = [];
   let someoneElses = 0;
@@ -43,12 +44,17 @@ export function sweep(input: { now: ShopRecord[]; known: Identifier[]; plan: Pla
     if (hits.length === 0) continue;
     const item = items.get(planKey(record));
     if (item?.action === "leave") {
-      someoneElses++;
-      continue;
+      // The readers' word is enough for a shared name. It is not enough when the customer's own number
+      // or email stands there: then a person must have said so.
+      const ties = item.byPerson ? [] : firmTies(record, input.known, notProof);
+      if (ties.length === 0) {
+        someoneElses++;
+        continue;
+      }
     }
     // A kept invoice may still show the name, the address and the order it belongs to. Nothing else.
     const allowed = item?.action === "keep" ? ["name", "address", "order", "nickname"] : [];
-    const bad = hits.filter((i) => !allowed.includes(i.kind) && !(item?.action === "redact" && shared.has(i)));
+    const bad = hits.filter((i) => !allowed.includes(i.kind) && !(item?.action === "redact" && notProof.has(i)));
     if (bad.length === 0) continue;
     left.push({ system: record.system, id: record.id, kinds: [...new Set(bad.map((i) => i.kind))] });
     perSystem[record.system].left++;

@@ -1,6 +1,6 @@
 // The shop's rule book: what happens to a record once it is known whose it is.
 // Plain code, so a model can't talk its way round it.
-import { filedUnder, type Identifier } from "./agent/identifiers.ts";
+import { filedUnder, holds, isStrong, type Identifier } from "./agent/identifiers.ts";
 import type { Finding } from "./agent/find.ts";
 import type { ShopRecord, SystemId } from "./shop/systems.ts";
 
@@ -17,6 +17,10 @@ export type PlanItem = {
   words: string[];
   /** Who or what decided: a rule in this file, or a reader's verdict. */
   rule: string;
+  /** Which look this came from: 0 for the first plan, 1 for what the final check sent back, and so on. */
+  look: number;
+  /** True when a person at the shop settled it. */
+  byPerson?: boolean;
 };
 
 export const TAX_RULE = {
@@ -31,8 +35,8 @@ const invoiceContacts = (record: ShopRecord): string[] => {
   return [data.phone, data.email].filter((v): v is string => Boolean(v));
 };
 
-export function planFor(finding: Finding, record: ShopRecord): PlanItem {
-  const base = { system: record.system, id: record.id, title: record.title, why: finding.why, quotes: finding.quotes, words: [] as string[] };
+export function planFor(finding: Finding, record: ShopRecord, look = 0): PlanItem {
+  const base = { system: record.system, id: record.id, title: record.title, why: finding.why, quotes: finding.quotes, words: [] as string[], look };
   if (finding.verdict === "unsure") return { ...base, action: "ask", rule: "A person decides when the readers can't settle it." };
   if (finding.verdict === "not_them") return { ...base, action: "leave", rule: "It belongs to somebody else." };
   if (finding.verdict === "mentions") return { ...base, action: "redact", words: finding.remove, rule: "Somebody else's record stays. Only the words about this customer go." };
@@ -52,3 +56,23 @@ export function filedUnderKnownName(record: ShopRecord, known: Identifier[]): bo
   const same = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" }) === 0;
   return known.some((i) => (i.kind === "name" || i.kind === "nickname") && same(i.value, name));
 }
+
+/**
+ * The identifiers that somebody else also has on file, so that finding one proves nothing by itself:
+ * a family's phone number, an address two flatmates share, the number of an order someone else placed.
+ */
+export function shared(known: Identifier[], records: Iterable<ShopRecord>, isTheirs: (key: string) => boolean | undefined): Set<Identifier> {
+  const onFile = [...records].filter((r) => ["customer", "order", "invoice", "row"].includes(r.kind) && isTheirs(planKey(r)) === false);
+  const out = new Set<Identifier>();
+  for (const i of known) {
+    if (i.kind === "phone" || i.kind === "email" || i.kind === "address") {
+      if (onFile.some((r) => holds(r, i))) out.add(i);
+    } else if (i.kind === "order" || i.kind === "customer_id") {
+      if (isTheirs(`orders/${i.value}`) === false) out.add(i);
+    }
+  }
+  return out;
+}
+
+/** What ties a record to the customer and to nobody else. */
+export const firmTies = (record: ShopRecord, known: Identifier[], notProof: Set<Identifier>) => known.filter((i) => isStrong(i) && !notProof.has(i) && holds(record, i));

@@ -3,13 +3,16 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fromRequest, holds, filedUnder } from "../src/agent/identifiers.ts";
 import { onlyLost } from "../src/answer-key/score.ts";
-import { PEOPLE } from "../src/answer-key/people.ts";
+import { PEOPLE as SEEN } from "../src/answer-key/people.ts";
+import { UNSEEN } from "../src/answer-key/unseen.ts";
 import { photograph, sweep } from "../src/check/sweep.ts";
 import { openPglite } from "../src/db.ts";
 import type { PlanItem } from "../src/policy.ts";
 import { background } from "../src/shop/generate.ts";
 import { addRecords, allRecords, applyOnce, matches, redactText } from "../src/shop/store.ts";
 import { digits, hasPhone, hasWords } from "../src/shop/text.ts";
+
+const PEOPLE = [...SEEN, ...UNSEEN];
 
 describe("matching text", () => {
   it("finds a phone number in any format and not a near miss", () => {
@@ -81,7 +84,7 @@ describe("the final check", () => {
   const records = [...background(3).records, ...kavya.hidden.map((h) => h.record)];
   const known = [...fromRequest(kavya.request), { kind: "order" as const, value: "TL-20117", from: "" }, { kind: "customer_id" as const, value: "C-2017", from: "" }, { kind: "handle" as const, value: "kavi_r", from: "" }];
   const plan: PlanItem[] = kavya.hidden.map((h) => ({
-    system: h.record.system, id: h.record.id, title: "", why: "", quotes: [], rule: "",
+    system: h.record.system, id: h.record.id, title: "", why: "", quotes: [], rule: "", look: 0,
     words: h.words, action: h.relation === "about" ? "erase" : h.relation === "tax" ? "keep" : "redact",
   }));
   const after = records.flatMap((r) => {

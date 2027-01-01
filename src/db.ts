@@ -79,6 +79,16 @@ create table if not exists ops (
   action text not null,
   at timestamptz not null default now()
 );
+create table if not exists evals (
+  batch text not null,
+  person text not null,
+  unseen boolean not null,
+  state text not null,
+  agent jsonb,
+  script jsonb,
+  started_at timestamptz not null default now(),
+  primary key (batch, person)
+);
 create table if not exists spend (
   day date primary key,
   runs integer not null default 0
@@ -118,7 +128,8 @@ export async function openPostgres(url: string): Promise<Db> {
   const pool = new Pool({ connectionString: url, max: 8, idleTimeoutMillis: 5_000 });
   // A dropped idle connection is replaced on the next query; it must not take the process down.
   pool.on("error", () => {});
-  await pool.query(SCHEMA);
+  // Two cold starts at once would both try to create the tables. The lock makes the second one wait.
+  await pool.query(`select pg_advisory_xact_lock(4417); ${SCHEMA}`);
   return {
     async q<T>(sql: string, params: unknown[] = []) {
       return (await pool.query(sql, params)).rows as T[];

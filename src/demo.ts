@@ -19,6 +19,16 @@ export const usesStandIn = () => process.env.GONE_STAND_IN === "1" || !(process.
 
 export class Refused extends Error {}
 
+/** Counts one run against the day's limit, for visitors and for our own scoring alike. False when none is left. */
+export async function spendOne(db: Db): Promise<boolean> {
+  const used = await db.q<{ runs: number }>(
+    `insert into spend (day, runs) values (current_date, 1)
+     on conflict (day) do update set runs = spend.runs + 1 where spend.runs < $1 returning runs`,
+    [DAILY_RUNS],
+  );
+  return used.length > 0;
+}
+
 export type Choice = { person: string } | { own: Own };
 
 export async function begin(db: Db, choice: Choice): Promise<{ run: string }> {
@@ -33,14 +43,7 @@ export async function begin(db: Db, choice: Choice): Promise<{ run: string }> {
     throw error;
   }
   if (!person) throw new Refused("Nobody by that name is in the list.");
-  if (!usesStandIn()) {
-    const used = await db.q<{ runs: number }>(
-      `insert into spend (day, runs) values (current_date, 1)
-       on conflict (day) do update set runs = spend.runs + 1 where spend.runs < $1 returning runs`,
-      [DAILY_RUNS],
-    );
-    if (!used[0]) throw new Refused("Today's runs are used up. They start again at midnight UTC.");
-  }
+  if (!usesStandIn() && !(await spendOne(db))) throw new Refused("Today’s runs are used up. They start again at midnight UTC.");
   const shop = `shop_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
   await db.q("insert into shops (id, seed, expires_at) values ($1, $2, now() + interval '24 hours')", [shop, seed]);
   await addRecords(db, shop, [...background(seed).records, ...person.hidden.map((h) => h.record)]);
@@ -128,7 +131,7 @@ export async function mark(db: Db, id: string): Promise<Marked | undefined> {
   const sealed = (await db.q<{ originals: ShopRecord[]; hidden: Hidden[] }>("select originals, hidden from sealed where shop_id = $1", [run.shop_id]))[0];
   if (!sealed) return undefined;
   const after = await allRecords(db, run.shop_id);
-  const asked = run.state.plan.filter((i) => i.rule.startsWith("A person at the shop")).map((i) => `${i.system}/${i.id}`);
+  const asked = run.state.plan.filter((i) => i.byPerson).map((i) => `${i.system}/${i.id}`);
   return {
     score: score({ before: sealed.originals, after, hidden: sealed.hidden, plan: run.state.plan, askedKeys: asked }),
     hidden: sealed.hidden.map((h) => ({

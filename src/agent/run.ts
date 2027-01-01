@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { JsonValue, ModelProvider } from "@future-agi/omega-core";
 import type { Db } from "../db.ts";
 import { photograph, sweep, type Sweep } from "../check/sweep.ts";
-import { changes, filedUnderKnownName, planFor, planKey, type PlanItem } from "../policy.ts";
+import { changes, filedUnderKnownName, firmTies, planFor, planKey, shared, type PlanItem } from "../policy.ts";
 import { allRecords, applyOnce } from "../shop/store.ts";
 import { SYSTEM_INFO, SYSTEMS, type ShopRecord, type SystemId } from "../shop/systems.ts";
 import { findIn, review, type Finding, type Reader } from "./find.ts";
@@ -175,10 +175,13 @@ async function drive(db: Db, runId: string, owner: string, signal: AbortSignal, 
   }
 }
 
+/** False for a record known to be somebody else's, undefined when nobody has said. */
+const notTheirs = (verdict: Finding["verdict"] | undefined): false | undefined => (verdict === "not_them" || verdict === "mentions" ? false : undefined);
+
 /** Whether a second reader should look: the tie is weak, shared, or filed under another name. */
-export function isDoubtful(finding: Finding, record: ShopRecord, known: Identifier[], shared: Set<string>): boolean {
+export function isDoubtful(finding: Finding, record: ShopRecord, known: Identifier[], notProof: Set<string>): boolean {
   const ties = known.filter((i) => holds(record, i));
-  const firm = ties.some((i) => isStrong(i) && !shared.has(identifierKey(i)));
+  const firm = ties.some((i) => isStrong(i) && !notProof.has(identifierKey(i)));
   if (finding.verdict === "unsure") return true;
   if (finding.verdict === "about") return !firm || !filedUnderKnownName(record, known);
   if (finding.verdict === "not_them") return ties.length > 0;
@@ -239,15 +242,10 @@ async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal
   const offered = reports.flatMap((r) => r.identifiers);
   const recordOf = (f: Finding) => byKey.get(planKey(f)) as ShopRecord;
 
-  // A number or address that also stands in somebody else's own record does not prove anything by itself.
-  const shared = new Set(
-    state.known
-      .filter((i) => i.kind === "phone" || i.kind === "email" || i.kind === "address")
-      .filter((i) => [...found, ...state.findings].some((f) => f.verdict === "not_them" && byKey.has(planKey(f)) && holds(recordOf(f), i)))
-      .map(identifierKey),
-  );
-  const firmNow = merge(state.known, found.filter((f) => f.verdict === "about" && !isDoubtful(f, recordOf(f), state.known, shared)).flatMap((f) => fromRecord(recordOf(f))));
-  const doubtful = found.filter((f) => isDoubtful(f, recordOf(f), firmNow, shared));
+  const verdicts = new Map([...state.findings, ...found].map((f) => [planKey(f), f.verdict]));
+  const notProof = new Set([...shared(state.known, records, (key) => notTheirs(verdicts.get(key)))].map(identifierKey));
+  const firmNow = merge(state.known, found.filter((f) => f.verdict === "about" && !isDoubtful(f, recordOf(f), state.known, notProof)).flatMap((f) => fromRecord(recordOf(f))));
+  const doubtful = found.filter((f) => isDoubtful(f, recordOf(f), firmNow, notProof));
   const sure = found.filter((f) => !doubtful.includes(f));
 
   let settled = sure;
@@ -287,9 +285,17 @@ async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal
 async function makePlan(db: Db, run: RunRow, owner: string, state: State, byKey: Map<string, ShopRecord>) {
   const order: Record<PlanItem["action"], number> = { ask: 0, erase: 1, redact: 2, keep: 3, leave: 4 };
   const done = new Set(state.plan.map(planKey));
+  const verdicts = new Map(state.findings.map((f) => [planKey(f), f.verdict]));
+  const notProof = shared(state.known, byKey.values(), (key) => notTheirs(verdicts.get(key)));
   const extra = state.findings
     .filter((f) => byKey.has(planKey(f)) && !done.has(planKey(f)))
-    .map((f) => planFor(f, byKey.get(planKey(f)) as ShopRecord));
+    .map((f) => {
+      const record = byKey.get(planKey(f)) as ShopRecord;
+      const ties = f.verdict === "not_them" ? firmTies(record, state.known, notProof) : [];
+      // A reader may say a record is somebody else's. When the customer's own number stands in it, a person decides.
+      if (ties.length > 0) return planFor({ ...f, verdict: "unsure", why: `It carries the customer's ${(ties[0] as Identifier).kind.replace("_", " ")}, and the readers say it isn't theirs: ${f.why} Is it theirs?` }, record, state.again);
+      return planFor(f, record, state.again);
+    });
   const plan = [...state.plan, ...extra].sort((a, b) => order[a.action] - order[b.action] || SYSTEMS.indexOf(a.system) - SYSTEMS.indexOf(b.system) || a.id.localeCompare(b.id));
   const count = (action: PlanItem["action"]) => extra.filter((i) => i.action === action).length;
   await save(db, run.id, owner, { ...state, plan }, "waiting");
@@ -315,12 +321,19 @@ export async function approve(db: Db, runId: string, approval: Approval = {}): P
       const key = planKey(item);
       if (item.action === "ask") {
         return approval.answers?.[key] === "erase"
-          ? { ...item, action: "erase", rule: "A person at the shop said it is theirs." }
-          : { ...item, action: "leave", rule: "A person at the shop decided to leave it." };
+          ? { ...item, action: "erase", rule: "A person at the shop said it is theirs.", byPerson: true }
+          : { ...item, action: "leave", rule: "A person at the shop decided to leave it.", byPerson: true };
       }
-      return spare.has(key) ? { ...item, action: "leave", words: [], rule: "A person at the shop decided to leave it." } : item;
+      return spare.has(key) ? { ...item, action: "leave", words: [], rule: "A person at the shop decided to leave it.", byPerson: true } : item;
     });
-    const before = { ...photograph(await allRecords(tx, run.shop_id)), ...(run.state.again > 0 ? run.state.before : {}) };
+    const now = photograph(await allRecords(tx, run.shop_id));
+    let before = now;
+    if (run.state.again > 0) {
+      // Keep the first photograph. Only the records this run has itself edited since get a new one.
+      const edited = await tx.q<{ key: string }>("select system || '/' || record_id as key from ops where run_id = $1 and action = 'redact'", [runId]);
+      before = { ...now, ...run.state.before };
+      for (const { key } of edited) if (now[key]) before[key] = now[key];
+    }
     const state: State = { ...run.state, plan, before, approvedAt: new Date().toISOString() };
     await tx.q("update runs set state = $2, status = 'erasing', updated_at = now() where id = $1", [runId, JSON.stringify(state)]);
     await say(tx, runId, "approved", "A person approved the plan.");
@@ -330,7 +343,7 @@ export async function approve(db: Db, runId: string, approval: Approval = {}): P
 
 async function eraseAndCheck(db: Db, run: RunRow, owner: string, options: WorkerOptions): Promise<boolean> {
   const { state } = run;
-  const todo = state.plan.filter(changes);
+  const todo = state.plan.filter((i) => changes(i) && i.look === state.again);
   await runSteps(
     db,
     run.id,
@@ -342,7 +355,7 @@ async function eraseAndCheck(db: Db, run: RunRow, owner: string, options: Worker
         await new Promise((r) => setTimeout(r, options.paceMs ?? 500));
         const result = await applyOnce(db, {
           // The same for every attempt, so no retry can ever do it twice.
-          key: `${run.id}:${planKey(item)}`,
+          key: `${run.id}:${item.look}:${planKey(item)}`,
           runId: run.id,
           shopId: run.shop_id,
           system: item.system,
@@ -380,8 +393,8 @@ async function finish(db: Db, run: RunRow, owner: string, result: Sweep) {
     erased: state.plan.filter((i) => i.action === "erase").length,
     edited: state.plan.filter((i) => i.action === "redact").length,
     keptForTax: state.plan.filter((i) => i.action === "keep").length,
-    leftAlone: state.plan.filter((i) => i.action === "leave" && !i.rule.startsWith("A person")).length,
-    leftByPerson: state.plan.filter((i) => i.action === "leave" && i.rule.startsWith("A person")).length,
+    leftAlone: state.plan.filter((i) => i.action === "leave" && !i.byPerson).length,
+    leftByPerson: state.plan.filter((i) => i.action === "leave" && i.byPerson).length,
     sweep: { ...result, left: result.left.length },
     timesStopped: latest?.kills ?? 0,
     salt,

@@ -19,6 +19,8 @@ export type Score = {
   /** Records nobody could settle that were put to a person. */
   asked: number;
   shouldAsk: number;
+  /** Every question put to a person, needed or not. An agent that asks about everything is no help. */
+  questions: number;
   lines: Line[];
 };
 
@@ -92,6 +94,7 @@ export function score(input: { before: ShopRecord[]; after: ShopRecord[]; hidden
     missed,
     harmed,
     asked: real.filter((h) => h.relation === "ask" && asked.has(planKey(h.record))).length,
+    questions: asked.size,
     shouldAsk: real.filter((h) => h.relation === "ask").length,
     lines,
   };

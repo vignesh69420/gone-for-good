@@ -1,16 +1,30 @@
 import { after } from "next/server";
 import { getDb } from "@/src/db";
-import { workOn } from "@/src/demo";
+import { usesStandIn, workOn } from "@/src/demo";
+import { scoreNext } from "@/src/evals";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-/** Called every minute by the schedule in vercel.json, so a run finishes even when its page was closed. */
+/**
+ * Called every minute by the schedule in vercel.json. It finishes runs whose worker died and whose
+ * page was closed, and scores the next people of a new round when nothing else needs doing.
+ */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) return new Response("No", { status: 401 });
   const db = await getDb();
-  const stuck = await db.q<{ id: string }>("select id from runs where status in ('finding', 'erasing') and coalesce(lease_until, updated_at) < now() - interval '10 seconds' and created_at > now() - interval '1 day' order by created_at limit 1");
-  for (const run of stuck) after(() => workOn(db, run.id));
+  const stuck = await db.q<{ id: string }>(
+    `select id from runs where status in ('finding', 'erasing') and coalesce(lease_until, updated_at) < now() - interval '10 seconds'
+       and created_at > now() - interval '1 day' order by created_at limit 1`,
+  );
+  const run = stuck[0];
+  if (run) after(() => workOn(db, run.id));
+  else if (!usesStandIn()) {
+    const until = Date.now() + 200_000;
+    after(async () => {
+      while (Date.now() < until && (await scoreNext(db))) {}
+    });
+  }
   return Response.json({ resumed: stuck.length });
 }

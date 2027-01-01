@@ -25,6 +25,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
             <Link href="/" translate="no" className="font-pixel text-lg">Gone for Good</Link>
             <nav aria-label="Site" className="flex items-center gap-5 text-sm text-muted-foreground">
+              <Link href="/scores" className="hover:text-foreground">Scores</Link>
               <a href="https://github.com/vignesh69420/gone-for-good" className="hover:text-foreground">Code</a>
             </nav>
           </div>
