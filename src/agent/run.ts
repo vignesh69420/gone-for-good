@@ -10,6 +10,7 @@ import { SYSTEM_INFO, SYSTEMS, type ShopRecord, type SystemId } from "../shop/sy
 import { findIn, review, type Finding, type Reader } from "./find.ts";
 import { fromRecord, fromRequest, holds, identifierKey, isStrong, merge, type Identifier, type Request } from "./identifiers.ts";
 import { runSteps } from "./journal.ts";
+import { futureAgi, maskFor, type Mask, type Tracing } from "./trace.ts";
 
 export type Status = "finding" | "waiting" | "erasing" | "done" | "failed";
 
@@ -65,7 +66,21 @@ export type WorkerOptions = {
   die: () => void;
   /** How long each sample system takes to answer a deletion, as a real one would. */
   paceMs?: number;
+  /** For tests: where traces go instead of the network. */
+  traceTo?: { env: Record<string, string | undefined>; send: typeof fetch };
 };
+
+type Watched = { mask: Mask; tracing: Tracing } | undefined;
+
+async function watch(db: Db, runId: string, options: WorkerOptions): Promise<Watched> {
+  const env = options.traceTo?.env ?? process.env;
+  if (!env.FI_API_KEY || !env.FI_SECRET_KEY) return undefined;
+  const run = await getRun(db, runId);
+  if (!run || run.status !== "finding") return undefined;
+  const mask = await maskFor(db, run.shop_id, run.state.known);
+  const tracing = futureAgi(mask, env, options.traceTo?.send);
+  return tracing && { mask, tracing };
+}
 
 export async function startRun(db: Db, shopId: string, request: Request): Promise<string> {
   const id = `run_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
@@ -123,8 +138,10 @@ export async function work(db: Db, runId: string, options: WorkerOptions): Promi
     }
   }, BEAT_MS);
 
+  let watched: Watched;
   try {
-    await drive(db, runId, owner, stop.signal, options);
+    watched = await watch(db, runId, options);
+    await drive(db, runId, owner, stop.signal, options, watched);
   } catch (error) {
     if (!(stop.signal.aborted && stop.signal.reason instanceof LostLease)) {
       const text = error instanceof Error ? error.message : String(error);
@@ -132,6 +149,7 @@ export async function work(db: Db, runId: string, options: WorkerOptions): Promi
       await say(db, runId, "failed", "The run stopped on an error. Nothing was lost; it can be tried again.");
     }
   } finally {
+    await watched?.tracing.finish();
     clearInterval(beat);
     await db.q("update runs set lease_owner = null, lease_until = null where id = $1 and lease_owner = $2", [runId, owner]);
   }
@@ -145,12 +163,12 @@ async function save(db: Db, runId: string, owner: string, state: State, status?:
   if (rows.length === 0) throw new LostLease("Another worker took over.");
 }
 
-async function drive(db: Db, runId: string, owner: string, signal: AbortSignal, options: WorkerOptions): Promise<void> {
+async function drive(db: Db, runId: string, owner: string, signal: AbortSignal, options: WorkerOptions, watched: Watched): Promise<void> {
   for (;;) {
     const run = await getRun(db, runId);
     if (!run) return;
     if (run.status === "finding") {
-      if (await findRound(db, run, owner, signal, options)) return;
+      if (await findRound(db, run, owner, signal, options, watched)) return;
     } else if (run.status === "erasing") {
       if (await eraseAndCheck(db, run, owner, options)) return;
     } else return;
@@ -168,7 +186,7 @@ export function isDoubtful(finding: Finding, record: ShopRecord, known: Identifi
 }
 
 /** One round: read what code found in each system, settle the doubtful ones, learn new identifiers. True when a person is needed. */
-async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal, options: WorkerOptions): Promise<boolean> {
+async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal, options: WorkerOptions, watched: Watched): Promise<boolean> {
   const { state } = run;
   const records = await allRecords(db, run.shop_id);
   const byKey = new Map(records.map((r) => [planKey(r), r]));
@@ -182,7 +200,10 @@ async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal
     return true;
   }
 
+  watched?.mask.learn(state.known);
   const reader: Reader = {
+    session: run.id,
+    ...(watched ? { trace: watched.tracing.sink, onIdentifiers: (found: Identifier[]) => watched.mask.learn(found) } : {}),
     db,
     shopId: run.shop_id,
     model: await options.model(),
