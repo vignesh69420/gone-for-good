@@ -3,7 +3,7 @@ import { PEOPLE } from "@/src/answer-key/people";
 
 export default function Page() {
   return (
-    <div className="grid gap-10 py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:py-16">
+    <div className="grid grid-cols-1 gap-10 py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:py-16">
       <section>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Hide someone in this shop. The agent has to make them disappear.</h1>
         <p className="mt-5 max-w-prose text-pretty text-muted-foreground">

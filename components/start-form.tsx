@@ -61,8 +61,8 @@ export function StartForm({ people }: { people: Person[] }) {
       </div>
 
       {mode === "ready" ? (
-        <div className="mt-5 grid gap-4">
-          <div className="grid gap-1.5">
+        <div className="mt-5 grid grid-cols-1 gap-4">
+          <div className="grid grid-cols-1 gap-1.5">
             <span className="text-sm font-medium">Customer</span>
             <Select label="Customer" value={person} onChange={setPerson} options={people.map((p) => ({ value: p.id, label: `${p.name}: ${p.trap}` }))} className="w-full" />
           </div>
@@ -74,8 +74,8 @@ export function StartForm({ people }: { people: Person[] }) {
           )}
         </div>
       ) : (
-        <div className="mt-5 grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field name="name" className="sm:col-span-2">
               <FieldLabel>Name</FieldLabel>
               <Input required minLength={3} maxLength={60} autoComplete="off" value={own.name} onChange={(e) => setOwn({ ...own, name: e.currentTarget.value })} />
@@ -91,7 +91,7 @@ export function StartForm({ people }: { people: Person[] }) {
           </div>
           <p className="text-sm text-muted-foreground">They get a customer card, an order, a tax invoice, a parcel and a log line. Now make it hard: write about them anywhere else. Use invented details, not a real person’s.</p>
           {notes.map((note, n) => (
-            <fieldset key={note.key} className="grid gap-2 rounded-lg border p-3">
+            <fieldset key={note.key} className="grid grid-cols-1 gap-2 rounded-lg border p-3">
               <legend className="sr-only">Record {n + 1}</legend>
               <div className="flex flex-wrap items-center gap-2">
                 <Select label={`Record ${n + 1}: where`} value={note.where} onChange={(where) => setNotes(notes.map((x) => (x.key === note.key ? { ...x, where } : x)))} options={WHERE} className="h-8 w-36" />

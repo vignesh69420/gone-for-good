@@ -16,7 +16,7 @@ export function ShopMap({ run, hidden, onOpen }: { run: View; hidden: Set<string
           const tiles = run.tiles.filter((t) => t.system === system);
           const left = tiles.filter((t) => t.now !== "erased").length;
           return (
-            <div key={system} className="grid gap-3 p-4 sm:grid-cols-[9rem_1fr] sm:p-5">
+            <div key={system} className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-[9rem_1fr] sm:p-5">
               <div>
                 <h3 className="text-sm font-medium">{SYSTEM_INFO[system].name}</h3>
                 <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{reading.has(system) ? "Reading…" : `${left} records`}</p>

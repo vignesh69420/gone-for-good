@@ -34,7 +34,7 @@ function People({ title, rows }: { title: string; rows: ScoreRow[] }) {
   return (
     <section className="mt-10">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2"><Side title="This agent" rows={rows.map((r) => r.agent)} /><Side title="A plain search-and-delete script" rows={rows.map((r) => r.script)} /></div>
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2"><Side title="This agent" rows={rows.map((r) => r.agent)} /><Side title="A plain search-and-delete script" rows={rows.map((r) => r.script)} /></div>
       <div className="mt-4 overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[34rem] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground"><tr><th scope="col" className="px-3 py-2 font-medium">Person</th><th scope="col" className="px-3 py-2 font-medium">What makes it hard</th><th scope="col" className="px-3 py-2 text-right font-medium">Agent</th><th scope="col" className="px-3 py-2 text-right font-medium">Script</th></tr></thead>

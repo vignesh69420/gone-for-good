@@ -39,7 +39,7 @@ export function Plan({ run, onApprove, onOpen }: { run: View; onApprove: (answer
             <div key={action} className="border-b p-5 last:border-b-0">
               <h3 className="text-sm font-medium">{title} <span className="text-muted-foreground tabular-nums">{items.length}</span></h3>
               <p className="text-xs text-muted-foreground">{note}</p>
-              <ul className="mt-3 grid gap-3">
+              <ul className="mt-3 grid grid-cols-1 gap-3">
                 {items.map((item) => {
                   const key = keyOf(item);
                   return (
