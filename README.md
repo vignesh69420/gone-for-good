@@ -68,7 +68,7 @@ Each reading and each deletion is a step in Omega's journal, kept in Postgres. A
 
 3. **Whose mail is a courier's mail?** The model only took the order number out of a courier's message about the customer's parcel. The instructions did not say that such a message is about the customer. Now they do.
 
-One mark was our own mistake. A stranger's chat names the customer, and the answer key said to leave it as it was, although our rule is to take the name out. The agent took the name out and lost a mark for it. We corrected that one entry of the key after the round of 1 January, 8:11 pm.
+One mark was our own mistake. A stranger's chat names the customer, and the answer key said to leave it as it was, although our rule is to take the name out. The agent took the name out, and that was marked as harm. We corrected that one entry of the key after the round of 1 January, 8:15 pm, and left that round's marks as they were.
 
 Every round stays on the [scores page](https://gone-for-good.vercel.app/scores), also the ones with mistakes.
 
