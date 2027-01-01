@@ -1,0 +1,31 @@
+{
+  "name": "gone-for-good",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "node scripts/serve.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "try": "node scripts/try.ts",
+    "score": "node scripts/score.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@future-agi/omega-core": "1.17.2",
+    "@future-agi/omega-sdk": "1.17.2",
+    "@vercel/oidc": "6.0.9",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.0",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
