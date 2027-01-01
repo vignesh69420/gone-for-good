@@ -90,12 +90,15 @@ export function maskBody(body: string, mask: Mask): string {
   return JSON.stringify(walk(JSON.parse(body)));
 }
 
-export type Tracing = { sink: TraceSink; finish: () => Promise<void> };
+/** What the trace service said to the batches it was sent. */
+export type Sent = { batches: number; accepted: number; status: number };
+export type Tracing = { sink: TraceSink; finish: () => Promise<Sent> };
 
 /** Undefined when the two Future AGI keys are not set. */
 export function futureAgi(mask: Mask, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): Tracing | undefined {
   const config = resolveFutureAgiTracingConfig({ ...env, OMEGA_FI_TRACING: "on" });
   if (!config) return undefined;
+  const sent: Sent = { batches: 0, accepted: 0, status: 0 };
   const sink = new FutureAgiTraceSink({
     apiKey: config.apiKey,
     secretKey: config.secretKey,
@@ -103,13 +106,20 @@ export function futureAgi(mask: Mask, env: Record<string, string | undefined> = 
     projectName: env.FI_PROJECT_NAME || "gone-for-good",
     captureContent: true,
     flushIntervalMs: 1_000,
-    fetch: (url, init) => send(url, { ...init, ...(typeof init?.body === "string" ? { body: maskBody(init.body, mask) } : {}) }),
+    fetch: async (url, init) => {
+      sent.batches += 1;
+      const response = await send(url, { ...init, ...(typeof init?.body === "string" ? { body: maskBody(init.body, mask) } : {}) });
+      sent.status = response.status;
+      if (response.ok) sent.accepted += 1;
+      return response;
+    },
   });
   return {
     sink,
     finish: async () => {
       await sink.flush().catch(() => {});
       sink.close();
+      return sent;
     },
   };
 }

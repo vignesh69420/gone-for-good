@@ -1,6 +1,6 @@
 // What the web page can do, apart from the web: make a shop, hide someone, start and watch a run.
 import { randomInt, randomUUID } from "node:crypto";
-import { approve, getRun, startRun, work, type Approval, type Receipt, type Status } from "./agent/run.ts";
+import { approve, getRun, say, startRun, work, type Approval, type Receipt, type Status } from "./agent/run.ts";
 import { gatewayModel } from "./agent/model.ts";
 import { standInModel } from "./agent/stand-in.ts";
 import type { Hidden, TestPerson } from "./answer-key/case.ts";
@@ -114,6 +114,7 @@ export const approveRun = (db: Db, id: string, approval: Approval) => approve(db
 
 export async function pullThePlug(db: Db, id: string): Promise<boolean> {
   const rows = await db.q("update runs set kill_asked = true, kills = kills + 1 where id = $1 and status in ('finding', 'erasing') and lease_until > now() and not kill_asked returning id", [id]);
+  if (rows.length > 0) await say(db, id, "stopped", "You pulled the plug. The worker's process is dead.");
   return rows.length > 0;
 }
 

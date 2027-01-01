@@ -149,7 +149,8 @@ export async function work(db: Db, runId: string, options: WorkerOptions): Promi
       await say(db, runId, "failed", "The run stopped on an error. Nothing was lost; it can be tried again.");
     }
   } finally {
-    await watched?.tracing.finish();
+    const sent = await watched?.tracing.finish();
+    if (sent && sent.batches > 0) await say(db, runId, "traced", sent.accepted === sent.batches ? "Future AGI has the trace of this part, with names and contacts masked" : "Future AGI did not take all of the trace", { data: { ...sent } });
     clearInterval(beat);
     await db.q("update runs set lease_owner = null, lease_until = null where id = $1 and lease_owner = $2", [runId, owner]);
   }

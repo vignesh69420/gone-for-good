@@ -3,6 +3,7 @@
 import { PlugZap, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { Marked, View } from "@/src/demo";
 import type { ShopRecord, SystemId } from "@/src/shop/systems";
@@ -98,7 +99,7 @@ export function RunView({ first }: { first: View }) {
       <p role="alert" className="text-sm text-danger empty:hidden">{notice || (run.status === "failed" ? run.error : "")}</p>
       <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <ShopMap run={run} hidden={hidden} onOpen={open} />
-        <div className="grid grid-cols-1 gap-5">
+        <div className={cn("grid grid-cols-1 gap-5", (run.status === "waiting" || run.status === "done") && "order-first lg:order-none")}>
           {run.status === "waiting" && <Plan key={run.plan.length} run={run} onApprove={(answers, spare) => post("approve", { answers, spare })} onOpen={(i) => open(i.system, i.id)} />}
           {run.status === "done" && <Receipt run={run} marked={marked} onMark={mark} onOpenHidden={(n) => { const h = marked?.hidden[n]; if (h) setShown({ title: h.id, parts: [{ label: "What you hid", text: h.before }, { label: "What is there now", text: h.after ?? "Nothing. The record is deleted." }] }); }} />}
           <Log run={run} />
