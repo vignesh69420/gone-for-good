@@ -272,9 +272,9 @@ async function read(
 }
 
 /** Reads one system for the person: judges what code already found there, then hunts for more. */
-export function findIn(reader: Reader, system: SystemId, input: { letter: string; known: Identifier[]; candidates: ShopRecord[]; round: number }) {
+export async function findIn(reader: Reader, system: SystemId, input: { letter: string; known: Identifier[]; candidates: ShopRecord[]; round: number }): Promise<Report> {
   const shown: Shown = new Map(input.candidates.map((r) => [keyOf(r.system, r.id), r]));
-  return read(reader, {
+  const report = await read(reader, {
     name: `Finder, ${SYSTEM_INFO[system].name}`,
     systems: [system],
     shown,
@@ -290,7 +290,7 @@ How to work:
 1. Judge the records you are given. Code found them by searching for what is already known.
 2. Then hunt for what code would miss. Code has already searched for every item in the known list, so don't repeat those. In one call, try up to eight texts that are likely for this very person: short forms and nicknames of the first name, initials, misspellings, the name in the script of their own language, words their request uses. Then read what looks close.
 3. If that turns up nothing new, stop. Most systems hold little or nothing about most people, and a short or empty report is a good answer. Search a second time only when something you read gives you a new lead.
-4. Hand in one report with a verdict for every record you were given and every further one that is about or mentions this person.
+4. Hand in one report with a verdict for every record you were given and every further one that is about or mentions this person. Leave out other records you read.
 
 ${WORDING}
 
@@ -305,6 +305,9 @@ ${knownText(input.known)}
 
 ${input.candidates.length ? `Records code found in ${SYSTEM_INFO[system].name}:\n${asText(input.candidates)}` : `Code found nothing in ${SYSTEM_INFO[system].name} with what is known.`}`,
   });
+  // Strangers' records it only came across while searching are not worth a line in the plan.
+  const given = new Set(input.candidates.map((r) => keyOf(r.system, r.id)));
+  return { ...report, findings: report.findings.filter((f) => f.verdict !== "not_them" || given.has(keyOf(f.system, f.id))) };
 }
 
 /** A second reader for doubtful records, with every system open, whose job is to protect other people. */
