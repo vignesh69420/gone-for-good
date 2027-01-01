@@ -28,14 +28,10 @@ create table if not exists records (
   version integer not null default 1,
   primary key (shop_id, system, id)
 );
-create table if not exists answer_key (
-  shop_id text not null,
-  system text not null,
-  record_id text not null,
-  relation text not null,
-  words jsonb not null default '[]',
-  note text not null default '',
-  primary key (shop_id, system, record_id)
+create table if not exists sealed (
+  shop_id text primary key,
+  originals jsonb not null,
+  hidden jsonb not null
 );
 create table if not exists runs (
   id text primary key,

@@ -206,7 +206,10 @@ async function findRound(db: Db, run: RunRow, owner: string, signal: AbortSignal
       ]);
       const report = results[0] as unknown as { findings: Finding[]; identifiers: Identifier[] };
       const own = report.findings.filter((f) => f.verdict === "about" || f.verdict === "mentions").length;
-      await say(db, run.id, "read", replayed ? `${SYSTEM_INFO[system].name} was already read before the stop` : `Read ${SYSTEM_INFO[system].name}`, { system, data: { found: own, replayed: replayed > 0 } });
+      await say(db, run.id, "read", replayed ? `${SYSTEM_INFO[system].name} was already read before the stop` : `Read ${SYSTEM_INFO[system].name}`, {
+        system,
+        data: { found: own, replayed: replayed > 0, verdicts: Object.fromEntries(report.findings.map((f) => [f.id, f.verdict])) },
+      });
       return report;
     }),
   );

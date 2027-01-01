@@ -1,2 +1,113 @@
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --foreground: #171717;
+  --card: #ffffff;
+  --muted: #f5f5f5;
+  --muted-foreground: #5f5f5f;
+  --border: #e6e6e6;
+  --input: #8f8f8f;
+  --primary: #171717;
+  --primary-foreground: #ffffff;
+  --accent: #0060d1;
+  --accent-soft: #e6f0ff;
+  --warn: #8a5300;
+  --warn-soft: #fff1d6;
+  --warn-fill: #d98200;
+  --danger: #c4161c;
+  --danger-soft: #ffebeb;
+  --ok: #1a7338;
+  --ring: #0060d1;
+  --tile: #d4d4d4;
+  --radius: 0.5rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+    --card: #0f0f0f;
+    --muted: #1a1a1a;
+    --muted-foreground: #a1a1a1;
+    --border: #262626;
+    --input: #6e6e6e;
+    --primary: #ededed;
+    --primary-foreground: #0a0a0a;
+    --accent: #52a8ff;
+    --accent-soft: #0c2744;
+    --warn: #ffb224;
+    --warn-soft: #341c00;
+    --warn-fill: #ffb224;
+    --danger: #ff6166;
+    --danger-soft: #3b1214;
+    --ok: #62c073;
+    --ring: #52a8ff;
+    --tile: #3a3a3a;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ok: var(--ok);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-pixel: var(--font-geist-pixel-square);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { -webkit-tap-highlight-color: transparent; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+  button { touch-action: manipulation; cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+/* A record in the shop map. Its look is its state, so the map can be read without the log. */
+.tile {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--tile);
+  border: 1.5px solid transparent;
+  transition: background-color 200ms, border-color 200ms, transform 200ms, opacity 200ms;
+}
+.tile:hover { transform: scale(1.25); }
+.tile[data-state="about"] { background: var(--accent); }
+.tile[data-state="mention"] { background: var(--warn-fill); }
+.tile[data-state="unsure"] { background: transparent; border-color: var(--warn-fill); }
+.tile[data-state="keep"] { background: var(--accent-soft); border-color: var(--accent); }
+.tile[data-state="left"] { background: var(--tile); border-color: var(--muted-foreground); }
+.tile[data-state="edited"] { background: var(--warn-soft); border-color: var(--warn-fill); }
+.tile[data-state="erased"] { background: transparent; border: 1.5px dashed var(--muted-foreground); opacity: 0.7; }
+.tile[data-reading] { animation: reading 1.2s ease-in-out infinite; animation-delay: calc(var(--n) * 23ms); }
+.tile[data-hidden] { outline: 2px solid var(--foreground); outline-offset: 2px; }
+@keyframes reading { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .tile, .tile:hover { transition: none; transform: none; }
+  .tile[data-reading] { animation: none; }
+}
+
+dialog::backdrop { background: rgb(0 0 0 / 0.5); }

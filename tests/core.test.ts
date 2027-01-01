@@ -115,7 +115,7 @@ describe("the final check", () => {
 describe("the answer key stays secret", () => {
   const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
   it("is not imported or queried by the agent, the shop, the rule book or the final check", () => {
-    for (const file of [...files("src/agent"), ...files("src/shop"), ...files("src/check"), "src/policy.ts"]) expect(readFileSync(file, "utf8"), file).not.toMatch(/answer[-_]key\/|answer_key/);
+    for (const file of [...files("src/agent"), ...files("src/shop"), ...files("src/check"), "src/policy.ts"]) expect(readFileSync(file, "utf8"), file).not.toMatch(/answer-key\/|\bsealed\b/);
   });
   it("finds the holder of every identifier in its own record", () => {
     for (const p of PEOPLE) for (const i of fromRequest(p.request)) if (i.kind === "email" && p.hidden.some((h) => h.record.body.includes(i.value))) expect(p.hidden.some((h) => holds(h.record, i))).toBe(true);
