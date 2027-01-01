@@ -20,11 +20,11 @@ export const usesStandIn = () => process.env.GONE_STAND_IN === "1" || !(process.
 export class Refused extends Error {}
 
 /** Counts one run against the day's limit, for visitors and for our own scoring alike. False when none is left. */
-export async function spendOne(db: Db): Promise<boolean> {
+export async function spendOne(db: Db, limit = DAILY_RUNS): Promise<boolean> {
   const used = await db.q<{ runs: number }>(
     `insert into spend (day, runs) values (current_date, 1)
      on conflict (day) do update set runs = spend.runs + 1 where spend.runs < $1 returning runs`,
-    [DAILY_RUNS],
+    [limit],
   );
   return used.length > 0;
 }

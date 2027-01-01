@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getDb } from "@/src/db";
-import { rounds, total, type Graded, type ScoreRow } from "@/src/evals";
+import { newest, rounds, total, type Graded, type Shown } from "@/src/evals";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -29,11 +29,13 @@ const Cell = ({ g }: { g: Graded }) => (
   </td>
 );
 
-function People({ title, rows }: { title: string; rows: ScoreRow[] }) {
-  if (rows.length === 0) return null;
+function People({ title, shown }: { title: string; shown: Shown | undefined }) {
+  if (!shown) return null;
+  const { rows } = shown;
   return (
     <section className="mt-10">
       <h2 className="text-lg font-semibold">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{day.format(new Date(shown.at))} IST</p>
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2"><Side title="This agent" rows={rows.map((r) => r.agent)} /><Side title="A plain search-and-delete script" rows={rows.map((r) => r.script)} /></div>
       <div className="mt-4 overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[34rem] text-sm">
@@ -49,21 +51,21 @@ function People({ title, rows }: { title: string; rows: ScoreRow[] }) {
 
 export default async function Page() {
   const all = await rounds(await getDb());
-  const latest = all[0];
+  const [unseen, seen] = [newest(all, true), newest(all, false)];
+  const others = all.filter((r) => r.batch !== unseen?.batch && r.batch !== seen?.batch);
   return (
     <div className="py-10">
       <h1 className="text-3xl font-semibold tracking-tight">Scores</h1>
       <p className="mt-3 max-w-prose text-pretty text-muted-foreground">Each made-up person is hidden in a fresh shop, and the agent runs with the real model. A record counts as right when it is deleted, edited, kept or asked about as its answer key says. The marking reads the shop before and after, never the agent’s own account. <a href="/api/scores" className="underline underline-offset-4 hover:text-foreground">Every record, as JSON</a></p>
-      {latest ? (
+      {all.length > 0 ? (
         <>
-          <p className="mt-3 text-sm text-muted-foreground">Latest round: {day.format(new Date(latest.at))} IST</p>
-          <People title="People it had never seen" rows={latest.rows.filter((r) => r.unseen)} />
-          <People title="People it was built with" rows={latest.rows.filter((r) => !r.unseen)} />
-          {all.length > 1 && (
+          <People title="People it had never seen" shown={unseen} />
+          <People title="People it was built with" shown={seen} />
+          {others.length > 0 && (
             <section className="mt-10">
-              <h2 className="text-lg font-semibold">Earlier rounds</h2>
+              <h2 className="text-lg font-semibold">Other rounds</h2>
               <ul className="mt-3 grid gap-1.5 text-sm text-muted-foreground">
-                {all.slice(1).map((r) => { const t = total(r.rows.map((x) => x.agent)); return <li key={r.batch} className="tabular-nums">{day.format(new Date(r.at))}: {t.right} of {t.hidden} right, {t.harmed} harmed, {t.people} people</li>; })}
+                {others.map((r) => { const t = total(r.rows.map((x) => x.agent)); return <li key={r.batch} className="tabular-nums">{day.format(new Date(r.at))}: {t.right} of {t.hidden} right, {t.harmed} harmed, {t.people} people</li>; })}
               </ul>
             </section>
           )}

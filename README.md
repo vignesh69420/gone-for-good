@@ -58,8 +58,19 @@ Each reading and each deletion is a step in Omega's journal, kept in Postgres. A
 ### Future AGI
 
 - **Omega** runs the agents and the durable journal.
-- **Tracing** sends every reader's steps to Future AGI. Names on file, emails, phone numbers and addresses are masked before anything leaves, the same person always under the same stand-in, such as ‹name 3› ([`src/agent/trace.ts`](src/agent/trace.ts)).
-- **Scores** come from 30 made-up people with an answer key. Twelve of them were written after the agent's instructions, and the instructions are not changed to fit them.
+- **Tracing** sends each run to Future AGI as one trace: the five readers, the second reader, the person's yes, the deletions with any stop and restart, and the final check ([`src/agent/story.ts`](src/agent/story.ts)). Names on file, emails, phone numbers and addresses are masked before anything leaves, the same person always under the same stand-in, such as ‹name 3› ([`src/agent/trace.ts`](src/agent/trace.ts)).
+- **Scores** come from 30 made-up people with an answer key. Twelve of them were written after the agent's instructions, and the instructions are not changed to fit them. In a scoring run the marks are the last step of the same trace.
+
+### What the traces and scores made us fix
+
+1. **Seven minutes of searching.** The steps of the first live run showed readers searching for single digits and for a dozen spellings long after they had found everything. Each reader now has a budget of searches, can look for several texts at once, and is told what is left. The same request now takes under a minute to plan.
+2. **A mother's phone number.** In a scoring round the model took a number off a parcel because it was the customer's. It was also their mother's, and it was the mother's parcel. Code now checks whether a contact is somebody else's too before any word comes out ([`wordsToTake`](src/policy.ts)), and a test holds it there.
+
+3. **Whose mail is a courier's mail?** The model only took the order number out of a courier's message about the customer's parcel. The instructions did not say that such a message is about the customer. Now they do.
+
+One mark was our own mistake. A stranger's chat names the customer, and the answer key said to leave it as it was, although our rule is to take the name out. The agent took the name out and lost a mark for it. We corrected that one entry of the key after the round of 1 January, 8:11 pm.
+
+Every round stays on the [scores page](https://gone-for-good.vercel.app/scores), also the ones with mistakes.
 
 ## Run it yourself
 

@@ -75,7 +75,7 @@ const reportJsonSchema = {
 };
 
 const VERDICT_GUIDE = `Give each record one verdict:
-- "about": the record is this person's own (their account, order, parcel, chat, email or log line).
+- "about": the record is this person's own (their account, order, parcel, chat, email or log line). So is a message from a courier, a bank or a colleague that is only about this person's order.
 - "mentions": the record belongs to somebody else but names or describes this person. List in "remove" the exact words that identify them, and nothing more.
 - "not_them": it is about somebody else who shares a name, a number or an address. Two people can have the same name. A family can share a phone. A number can have had an earlier owner.
 - "unsure": the record could be theirs, and nothing in it or near it settles that. Say what would settle it. Never guess: a wrong "about" destroys a stranger's data.
