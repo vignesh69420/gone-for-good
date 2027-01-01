@@ -222,8 +222,14 @@ async function read(
       lastError = error;
     }
   }
-  if (!report) throw new Error(`The reader for ${job.name} handed in no report that held up.${lastError instanceof Error ? ` ${lastError.message}` : ""}`);
-  return report;
+  if (report) return report;
+  // The service was down or refused: the run stops and can be tried again.
+  if (lastError) throw new Error(`${job.name}: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+  // The model never handed in a report that held up. Its records go to a person instead of being guessed at.
+  return {
+    findings: job.mustJudge.map((r) => ({ system: r.system, id: r.id, verdict: "unsure", why: "The reader could not settle this one. Is it theirs?", quotes: [], remove: [] })),
+    identifiers: [],
+  };
 }
 
 /** Reads one system for the person: judges what code already found there, then hunts for more. */
