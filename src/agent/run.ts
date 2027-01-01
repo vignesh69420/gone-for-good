@@ -181,9 +181,10 @@ const notTheirs = (verdict: Finding["verdict"] | undefined): false | undefined =
 /** Whether a second reader should look: the tie is weak, shared, or filed under another name. */
 export function isDoubtful(finding: Finding, record: ShopRecord, known: Identifier[], notProof: Set<string>): boolean {
   const ties = known.filter((i) => holds(record, i));
-  const firm = ties.some((i) => isStrong(i) && !notProof.has(identifierKey(i)));
+  // Two firm ties of different kinds, such as the order number and the phone, settle it even under a shortened name.
+  const firm = new Set(ties.filter((i) => isStrong(i) && !notProof.has(identifierKey(i))).map((i) => i.kind)).size;
   if (finding.verdict === "unsure") return true;
-  if (finding.verdict === "about") return !firm || !filedUnderKnownName(record, known);
+  if (finding.verdict === "about") return firm === 0 || (firm === 1 && !filedUnderKnownName(record, known));
   if (finding.verdict === "not_them") return ties.length > 0;
   return ties.length === 0;
 }
@@ -293,6 +294,8 @@ async function makePlan(db: Db, run: RunRow, owner: string, state: State, byKey:
   const notProof = shared(state.known, byKey.values(), (key) => notTheirs(verdicts.get(key)));
   const extra = state.findings
     .filter((f) => byKey.has(planKey(f)) && !done.has(planKey(f)))
+    // A stranger's record that a reader only came across while searching is not worth a line in the plan.
+    .filter((f) => f.verdict !== "not_them" || state.known.some((i) => holds(byKey.get(planKey(f)) as ShopRecord, i)))
     .map((f) => {
       const record = byKey.get(planKey(f)) as ShopRecord;
       const ties = f.verdict === "not_them" ? firmTies(record, state.known, notProof) : [];

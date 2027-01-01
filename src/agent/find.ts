@@ -101,7 +101,7 @@ export type Cost = { ms: number; searches: number; input: number; output: number
 export type Report = { findings: Finding[]; identifiers: Identifier[]; cost: Cost };
 
 /** One reader may think this long before it is started again. */
-const READER_TIMEOUT_MS = 90_000;
+const READER_TIMEOUT_MS = 60_000;
 
 type Shown = Map<string, ShopRecord>;
 const keyOf = (system: SystemId, id: string) => `${system}/${id}`;
@@ -258,7 +258,8 @@ async function read(
       cost.reasoning += result.usage?.reasoningTokens ?? 0;
     } catch (error) {
       if (reader.signal?.aborted) throw error;
-      lastError = error;
+      // A reader that thinks for too long is no reason to fail the whole run. What it had to judge goes to a person.
+      if (!timeout.aborted) lastError = error;
     }
   }
   if (report) return { ...report, cost: spent() };
@@ -273,9 +274,9 @@ async function read(
 }
 
 /** Reads one system for the person: judges what code already found there, then hunts for more. */
-export async function findIn(reader: Reader, system: SystemId, input: { letter: string; known: Identifier[]; candidates: ShopRecord[]; round: number }): Promise<Report> {
+export function findIn(reader: Reader, system: SystemId, input: { letter: string; known: Identifier[]; candidates: ShopRecord[]; round: number }): Promise<Report> {
   const shown: Shown = new Map(input.candidates.map((r) => [keyOf(r.system, r.id), r]));
-  const report = await read(reader, {
+  return read(reader, {
     name: `Finder, ${SYSTEM_INFO[system].name}`,
     systems: [system],
     shown,
@@ -306,9 +307,6 @@ ${knownText(input.known)}
 
 ${input.candidates.length ? `Records code found in ${SYSTEM_INFO[system].name}:\n${asText(input.candidates)}` : `Code found nothing in ${SYSTEM_INFO[system].name} with what is known.`}`,
   });
-  // Strangers' records it only came across while searching are not worth a line in the plan.
-  const given = new Set(input.candidates.map((r) => keyOf(r.system, r.id)));
-  return { ...report, findings: report.findings.filter((f) => f.verdict !== "not_them" || given.has(keyOf(f.system, f.id))) };
 }
 
 /** A second reader for doubtful records, with every system open, whose job is to protect other people. */

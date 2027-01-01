@@ -11,6 +11,8 @@ export async function gatewayModel(): Promise<ModelProvider> {
     baseUrl: process.env.AI_BASE_URL || "https://ai-gateway.vercel.sh/v1",
     model: process.env.AI_MODEL || "deepseek/deepseek-v4.1-flash-1214",
     apiKey,
+    // Judging a handful of short records needs little thinking. At the default, a reader could think for over a minute.
+    reasoningEffort: process.env.AI_EFFORT || "low",
   });
 }
 
